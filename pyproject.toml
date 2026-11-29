@@ -1,0 +1,17 @@
+[project]
+name = "verifiable-health-twin"
+version = "0.1.0"
+description = "Verifiable Personal Voice & Affective Digital Health Twin using pymdp, RDP odometers, and KL-surprise disclosure gating"
+readme = "README.org"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+    "flask>=3.0.0",
+    "inferactively-pymdp>=1.0.5",
+    "jax>=0.4.0",
+    "numpy>=1.26.0",
+    "sounddevice>=0.5.0",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.0.0"]

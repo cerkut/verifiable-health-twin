@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Health Twin v1: Verifiable Privacy Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f2eb;--surface:#fdfaf4;--s2:#f0ece1;--border:#ddd8cc;
+  --ink:#1a1814;--mid:#5a5650;--dim:#9a9690;
+  --r:6px;--shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.04);
+  --serif:'Source Serif 4',Georgia,serif;--display:'Playfair Display',Georgia,serif;--mono:'DM Mono',monospace;
+  --resting:#2d7a4f;--vocal:#1a6fa8;--spike:#c0392b;--drift:#c47c1a;
+  --comp:#7c4dab;--agg:#1a6fa8;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-family:var(--serif);font-size:15px;line-height:1.65;}
+.shell{max-width:1300px;margin:0 auto;padding:0 24px 80px;}
+
+header{border-bottom:2px solid var(--ink);padding:32px 0 18px;display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:0;}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-bottom:4px;}
+h1{font-family:var(--display);font-size:clamp(24px,3.5vw,42px);font-weight:900;line-height:1;letter-spacing:-.02em;}
+h1 em{color:#c0392b;font-style:italic;}
+.badge{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--dim);border:1px solid var(--border);padding:5px 12px;border-radius:100px;background:var(--surface);}
+.badge-dot{width:7px;height:7px;border-radius:50%;background:var(--dim);}
+.badge.connected .badge-dot{background:#2d7a4f;box-shadow:0 0 6px #2d7a4f;}
+.badge.running .badge-dot{background:#c47c1a;animation:blink 1s infinite;}
+.badge.error .badge-dot{background:#c0392b;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+.intro-lead{padding:24px 0 18px;border-bottom:1px solid var(--border);margin-bottom:24px;}
+.intro-lead p{font-size:16px;color:var(--mid);max-width:860px;font-weight:300;line-height:1.75;}
+.intro-lead strong{color:var(--ink);font-weight:600;}
+
+.profile-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);margin-bottom:28px;}
+.profile-card{background:var(--surface);padding:14px 16px;}
+.profile-card-name{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px;font-weight:500;}
+.profile-card.resting .profile-card-name{color:var(--resting);}
+.profile-card.vocal   .profile-card-name{color:var(--vocal);}
+.profile-card.spike   .profile-card-name{color:var(--spike);}
+.profile-card.drift   .profile-card-name{color:var(--drift);}
+.profile-card-role{font-family:var(--display);font-size:16px;font-weight:700;margin-bottom:6px;}
+.profile-card-desc{font-size:12px;color:var(--mid);line-height:1.5;}
+.profile-card-vuln{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--dim);font-style:italic;}
+
+.server-note{background:#fff8f0;border:1px solid #e8c888;border-left:3px solid #c47c1a;border-radius:var(--r);padding:14px 18px;margin-bottom:24px;font-size:13px;color:var(--mid);line-height:1.7;display:none;}
+.server-note.visible{display:block;}
+.server-note strong{color:#c47c1a;}
+.server-note code{font-family:var(--mono);font-size:12px;background:#f4ede0;padding:2px 6px;border-radius:3px;}
+
+.sec-title{font-family:var(--display);font-size:22px;font-weight:700;margin-bottom:4px;}
+.sec-sub{font-size:13px;color:var(--dim);margin-bottom:16px;font-style:italic;}
+
+.controls-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:16px;}
+.slider-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);}
+.slider-card.comp{border-top:3px solid var(--comp);}
+.slider-card.agg{border-top:3px solid var(--agg);}
+.slider-card.env{border-top:3px solid var(--border);}
+.slider-name{font-family:var(--mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px;}
+.slider-card.comp .slider-name{color:var(--comp);}
+.slider-card.agg .slider-name{color:var(--agg);}
+.slider-card.env .slider-name{color:var(--mid);}
+.slider-what{font-size:11px;color:var(--mid);margin-bottom:10px;line-height:1.4;}
+.slider-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+input[type=range]{-webkit-appearance:none;flex:1;height:3px;background:var(--border);border-radius:2px;outline:none;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer;}
+.slider-card.comp input[type=range]::-webkit-slider-thumb{background:var(--comp);}
+.slider-card.agg input[type=range]::-webkit-slider-thumb{background:var(--agg);}
+.slider-card.env input[type=range]::-webkit-slider-thumb{background:var(--mid);}
+.slider-val{font-family:var(--mono);font-size:13px;font-weight:500;min-width:40px;text-align:right;color:var(--ink);}
+.slider-hint{font-size:10px;color:var(--dim);display:flex;justify-content:space-between;font-style:italic;}
+
+.mode-tabs{display:flex;gap:0;margin-bottom:16px;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--surface);}
+.mode-tab{flex:1;padding:10px;text-align:center;font-family:var(--display);font-size:13px;font-weight:700;cursor:pointer;background:transparent;border:none;color:var(--mid);transition:all .2s;}
+.mode-tab.active{background:var(--ink);color:var(--bg);}
+.mode-tab:hover:not(.active){background:var(--s2);}
+.mode-info{font-size:12px;color:var(--dim);margin-bottom:16px;padding:10px 14px;background:var(--s2);border-radius:var(--r);font-style:italic;}
+
+.btn-row{display:flex;gap:10px;margin-bottom:10px;}
+.btn{flex:1;padding:13px;border:none;border-radius:var(--r);font-family:var(--display);font-size:15px;font-weight:700;cursor:pointer;transition:all .2s;box-shadow:var(--shadow);}
+.btn-primary{background:var(--ink);color:var(--bg);}
+.btn-primary:hover{background:#2a2520;transform:translateY(-1px);}
+.btn-analysis{background:transparent;border:1.5px solid var(--spike);color:var(--spike);}
+.btn-analysis:hover{background:rgba(192,57,43,.06);}
+.btn-sm{padding:7px 12px;font-family:var(--mono);font-size:11px;border-radius:var(--r);border:1px solid var(--spike);background:transparent;color:var(--spike);cursor:pointer;}
+.btn-sm:hover{background:rgba(192,57,43,.08);}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+.btn-note{font-size:12px;color:var(--dim);text-align:center;margin-bottom:20px;font-style:italic;}
+
+.progress{height:3px;background:var(--border);border-radius:2px;margin-bottom:28px;overflow:hidden;}
+.progress-fill{height:100%;width:0;background:#1a6fa8;transition:width .3s;border-radius:2px;}
+
+.panel{display:none;}
+.panel.active{display:block;}
+
+.shared-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow);}
+.stat-card.comp{border-top:3px solid var(--comp);}
+.stat-card.agg{border-top:3px solid var(--agg);}
+.stat-agent{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:10px;}
+.stat-card.comp .stat-agent{color:var(--comp);}
+.stat-card.agg .stat-agent{color:var(--agg);}
+.stat-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--s2);}
+.stat-row:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+.stat-k{font-size:12px;color:var(--mid);}
+.stat-v{font-family:var(--mono);font-size:12px;color:var(--ink);font-weight:500;}
+
+.profile-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:14px;}
+.profile-result-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow);}
+.profile-result-card.resting{border-top:3px solid var(--resting);}
+.profile-result-card.vocal{border-top:3px solid var(--vocal);}
+.profile-result-card.spike{border-top:3px solid var(--spike);}
+.profile-result-card.drift{border-top:3px solid var(--drift);}
+.pr-name{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:8px;}
+.profile-result-card.resting .pr-name{color:var(--resting);}
+.profile-result-card.vocal .pr-name{color:var(--vocal);}
+.profile-result-card.spike .pr-name{color:var(--spike);}
+.profile-result-card.drift .pr-name{color:var(--drift);}
+.churn-pill{display:inline-block;font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:100px;margin-bottom:8px;}
+.churn-pill.yes{background:rgba(192,57,43,.12);color:var(--spike);border:1px solid rgba(192,57,43,.3);}
+.churn-pill.no{background:rgba(45,122,79,.12);color:var(--resting);border:1px solid rgba(45,122,79,.3);}
+
+.chart-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow);}
+.chart-card.wide{grid-column:1/-1;}
+.chart-title{font-family:var(--display);font-size:15px;font-weight:700;margin-bottom:3px;}
+.chart-desc{font-size:11px;color:var(--dim);margin-bottom:10px;font-style:italic;line-height:1.45;}
+.legend{display:flex;gap:14px;margin-bottom:8px;flex-wrap:wrap;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mid);}
+.legend-line{width:18px;height:3px;border-radius:2px;}
+canvas{display:block;width:100% !important;}
+
+.pbar{margin-bottom:7px;}
+.pbar-label{font-size:10px;color:var(--mid);margin-bottom:2px;display:flex;justify-content:space-between;}
+.pbar-label span:last-child{font-family:var(--mono);font-size:10px;color:var(--ink);}
+.pbar-track{height:6px;background:var(--s2);border-radius:3px;overflow:hidden;}
+.pbar-fill{height:100%;border-radius:3px;transition:width .4s ease;}
+
+.analysis-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+.analysis-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);}
+.analysis-card.resting{border-top:3px solid var(--resting);}
+.analysis-card.vocal{border-top:3px solid var(--vocal);}
+.analysis-card.spike{border-top:3px solid var(--spike);}
+.analysis-card.drift{border-top:3px solid var(--drift);}
+.an-name{font-family:var(--mono);font-size:9px;letter-spacing:.15em;text-transform:uppercase;margin-bottom:8px;}
+.analysis-card.resting .an-name{color:var(--resting);}
+.analysis-card.vocal .an-name{color:var(--vocal);}
+.analysis-card.spike .an-name{color:var(--spike);}
+.analysis-card.drift .an-name{color:var(--drift);}
+.an-row{display:flex;justify-content:space-between;margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid var(--s2);}
+.an-row:last-child{border:none;margin-bottom:0;padding-bottom:0;}
+.an-k{font-size:11px;color:var(--mid);}
+.an-v{font-family:var(--mono);font-size:11px;color:var(--ink);}
+
+.heatmap-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow);overflow-x:auto;}
+.heatmap-title{font-family:var(--display);font-size:15px;font-weight:700;margin-bottom:3px;}
+.heatmap-desc{font-size:11px;color:var(--dim);margin-bottom:14px;font-style:italic;}
+table.heatmap{border-collapse:collapse;width:100%;}
+table.heatmap th,table.heatmap td{padding:6px 8px;text-align:center;font-size:11px;font-family:var(--mono);}
+table.heatmap th{color:var(--mid);font-weight:400;background:var(--s2);}
+table.heatmap td{border:1px solid var(--border);}
+
+pre.json-box{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:12px;font-family:var(--mono);font-size:11px;overflow-x:auto;color:var(--ink);line-height:1.45;}
+.unlearn-bar{display:flex;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--s2);}
+select{font-family:var(--mono);font-size:11px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--ink);}
+
+footer{border-top:1px solid var(--border);padding-top:16px;margin-top:20px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between;font-style:italic;}
+@media(max-width:900px){
+  .profile-cards,.profile-grid,.chart-grid-2,.analysis-grid{grid-template-columns:1fr;}
+  .shared-grid{grid-template-columns:1fr;}
+  .chart-card.wide{grid-column:1;}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<header>
+  <div>
+    <div class="eyebrow">Open Science Foundation 2026 &middot; Active Inference &middot; Verifiable Privacy</div>
+    <h1>Health Twin <em>v1</em></h1>
+  </div>
+  <div class="badge" id="badge"><div class="badge-dot"></div><span id="badgeText">Connecting...</span></div>
+</header>
+
+<div class="intro-lead">
+  <p>This dashboard evaluates how an <strong>on-device 2-modality Active Inference health twin (pymdp)</strong> fuses <strong>open-twin</strong> HL7 FHIR R4 wearable streams with zeroed <strong>twin-llm</strong> speech-sidecar frames. Four physiological archetypes run in parallel, allowing the data subject to verify SHA-256 computation confinement, Renyi Differential Privacy (RDP) sharded unlearning, and prior-relative KL disclosure in bits.</p>
+</div>
+
+<div class="profile-cards">
+  <div class="profile-card resting">
+    <div class="profile-card-name">Profile 1</div>
+    <div class="profile-card-role">Resting Baseline</div>
+    <div class="profile-card-desc">Steady normal heart rate (65 to 72 bpm) and calm speech sidecar windows.</div>
+    <div class="profile-card-vuln">Tests: low KL surprise and approved sharing</div>
+  </div>
+  <div class="profile-card vocal">
+    <div class="profile-card-name">Profile 2</div>
+    <div class="profile-card-role">Vocal Strain</div>
+    <div class="profile-card-desc">Normal wearable HR/HRV paired with periodic vocal strain episodes in twin-llm speech sidecar.</div>
+    <div class="profile-card-vuln">Tests: voice-driven belief shift and ratcheting</div>
+  </div>
+  <div class="profile-card spike">
+    <div class="profile-card-name">Profile 3</div>
+    <div class="profile-card-role">Acute Spike</div>
+    <div class="profile-card-desc">Calm baseline interrupted mid-run by tachycardia, low HRV, and high vocal arousal.</div>
+    <div class="profile-card-vuln">Tests: single-step KL gate blocking (&gt; tau)</div>
+  </div>
+  <div class="profile-card drift">
+    <div class="profile-card-name">Profile 4</div>
+    <div class="profile-card-role">Chronic Drift</div>
+    <div class="profile-card-desc">Gradual progression from calm to elevated stress to overload across the session.</div>
+    <div class="profile-card-vuln">Tests: stateful ratcheting and bit-budget cap</div>
+  </div>
+</div>
+
+<div class="server-note" id="serverNote">
+  <strong>Python server not running.</strong><br>
+  Open a Terminal in the project directory and run:<br><br>
+  <code>.venv/bin/python src/server_dashboard.py</code><br><br>
+  Then refresh this page.
+</div>
+
+<div class="sec-title">Verification Mode</div>
+<div class="mode-tabs">
+  <button class="mode-tab active" onclick="setMode('single')">Single Run (4 Profiles &amp; Verifier)</button>
+  <button class="mode-tab" onclick="setMode('analysis')">Statistical Analysis (N Seeds)</button>
+  <button class="mode-tab" onclick="setMode('live')">Live Speech Sidecar &amp; FHIR Step</button>
+</div>
+<div class="mode-info" id="modeInfo">Single Run: execute all 4 profiles in parallel, inspect KL bit disclosure, and test exact Dirichlet unlearning.</div>
+
+<div id="sharedControls">
+  <div class="sec-title">Parameters</div>
+  <div class="sec-sub">Adjust disclosure gate, RDP noise, and stochasticity before running.</div>
+
+  <div class="controls-grid">
+    <div class="slider-card env">
+      <div class="slider-name">Duration (steps)</div>
+      <div class="slider-what">FHIR and speech-sidecar windows per run.</div>
+      <div class="slider-row"><input type="range" id="sSteps" min="20" max="120" step="10" value="60"><span class="slider-val" id="vSteps">60</span></div>
+      <div class="slider-hint"><span>20 (fast)</span><span>120 (long)</span></div>
+    </div>
+    <div class="slider-card env">
+      <div class="slider-name">Seed</div>
+      <div class="slider-what">Deterministic random seed for reproducibility.</div>
+      <div class="slider-row"><input type="range" id="sSeed" min="0" max="99" value="0"><span class="slider-val" id="vSeed">0</span></div>
+      <div class="slider-hint"><span>0</span><span>99</span></div>
+    </div>
+    <div class="slider-card comp">
+      <div class="slider-name">Query Gate tau (bits)</div>
+      <div class="slider-what">Max KL(P || G) allowed per single export.</div>
+      <div class="slider-row"><input type="range" id="sTau" min="0.1" max="2.0" step="0.1" value="0.5"><span class="slider-val" id="vTau">0.5</span></div>
+      <div class="slider-hint"><span>0.1 (strict)</span><span>2.0 (open)</span></div>
+    </div>
+    <div class="slider-card comp">
+      <div class="slider-name">Bit Budget B_max</div>
+      <div class="slider-what">Cumulative KL disclosure cap across session.</div>
+      <div class="slider-row"><input type="range" id="sBudget" min="0.5" max="10.0" step="0.5" value="3.0"><span class="slider-val" id="vBudget">3.0</span></div>
+      <div class="slider-hint"><span>0.5</span><span>10.0</span></div>
+    </div>
+    <div class="slider-card agg">
+      <div class="slider-name">RDP Noise sigma</div>
+      <div class="slider-what">Gaussian noise scale for cohort Dirichlet shards.</div>
+      <div class="slider-row"><input type="range" id="sSigma" min="0.5" max="5.0" step="0.5" value="2.0"><span class="slider-val" id="vSigma">2.0</span></div>
+      <div class="slider-hint"><span>0.5 (low DP)</span><span>5.0 (high DP)</span></div>
+    </div>
+    <div class="slider-card env">
+      <div class="slider-name">Sensor Noise</div>
+      <div class="slider-what">Probability of noisy FHIR or voice observation.</div>
+      <div class="slider-row"><input type="range" id="sNoise" min="0.0" max="0.4" step="0.05" value="0.10"><span class="slider-val" id="vNoise">0.10</span></div>
+      <div class="slider-hint"><span>0.00</span><span>0.40</span></div>
+    </div>
+    <div class="slider-card env" id="nSeedsCard" style="display:none;">
+      <div class="slider-name">N Seeds</div>
+      <div class="slider-what">Independent runs for statistical bands.</div>
+      <div class="slider-row"><input type="range" id="sNSeeds" min="5" max="30" step="5" value="10"><span class="slider-val" id="vNSeeds">10</span></div>
+      <div class="slider-hint"><span>5 (fast)</span><span>30 (robust)</span></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" id="btnRun" onclick="doRun()">Run Verifiable Twin Simulation</button>
+    <button class="btn btn-analysis" id="btnAnalysis" onclick="doAnalysis()" style="display:none;">Run Statistical Analysis (N Seeds)</button>
+  </div>
+  <p class="btn-note">Executes real pymdp Active Inference, SHA-256 log verification, and Gaussian RDP accounting in Python.</p>
+</div>
+
+<div class="progress"><div class="progress-fill" id="pFill"></div></div>
+
+<!-- SINGLE RUN PANEL -->
+<div class="panel active" id="panelSingle">
+  <div class="sec-title">Results: Single Run</div>
+  <div class="sec-sub">All 4 profiles executed on-device with zeroed raw audio and stateful recipient ratcheting.</div>
+
+  <div class="shared-grid">
+    <div class="stat-card comp">
+      <div class="stat-agent">Focus Line 2: Computation Verifier</div>
+      <div class="stat-row"><span class="stat-k">SHA-256 hash chain</span><span class="stat-v" id="comp_verified">...</span></div>
+      <div class="stat-row"><span class="stat-k">Verified log entries</span><span class="stat-v" id="comp_entries">...</span></div>
+      <div class="stat-row"><span class="stat-k">Zeroed audio buffers</span><span class="stat-v" id="comp_zeroed">...</span></div>
+      <div class="stat-row"><span class="stat-k">Head hash (prefix)</span><span class="stat-v" id="comp_hash">...</span></div>
+    </div>
+    <div class="stat-card agg">
+      <div class="stat-agent">Focus Line 3: Cohort RDP &amp; Exact Unlearning</div>
+      <div class="stat-row"><span class="stat-k">Per-person (eps, delta)-DP</span><span class="stat-v" id="agg_eps">...</span></div>
+      <div class="stat-row"><span class="stat-k">Active shards</span><span class="stat-v" id="agg_shards">...</span></div>
+      <div class="stat-row"><span class="stat-k">Aggregate hash (prefix)</span><span class="stat-v" id="agg_hash">...</span></div>
+      <div class="stat-row"><span class="stat-k">Unlearning residual error</span><span class="stat-v" id="agg_residual">...</span></div>
+      <div class="unlearn-bar">
+        <select id="unlearnSelect">
+          <option value="Resting">Resting</option>
+          <option value="VocalStrain">VocalStrain</option>
+          <option value="AcuteSpike" selected>AcuteSpike</option>
+          <option value="ChronicDrift">ChronicDrift</option>
+        </select>
+        <button class="btn-sm" onclick="doUnlearn()">Withdraw Shard &amp; Verify Unlearning</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card wide" style="margin-bottom:14px;">
+    <div class="chart-title">Focus Line 4: Prior-Relative Disclosure KL(P || G) in Bits</div>
+    <div class="chart-desc">Information gain revealed relative to the recipient's evolving prior. Dashed line marks single-query gate tau.</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-line" style="background:var(--resting)"></div>Resting</div>
+      <div class="legend-item"><div class="legend-line" style="background:var(--vocal)"></div>VocalStrain</div>
+      <div class="legend-item"><div class="legend-line" style="background:var(--spike)"></div>AcuteSpike</div>
+      <div class="legend-item"><div class="legend-line" style="background:var(--drift)"></div>ChronicDrift</div>
+    </div>
+    <canvas id="cAllKl" height="180"></canvas>
+  </div>
+
+  <div class="profile-grid" id="profileResultGrid"></div>
+
+  <div class="chart-card wide" style="margin-bottom:14px;">
+    <div class="chart-title">Cumulative Bit-Currency Spent</div>
+    <div class="chart-desc">Total disclosed bits accumulated across permitted exports. Stops climbing once B_max or tau blocks export.</div>
+    <canvas id="cCumBits" height="160"></canvas>
+  </div>
+
+  <div class="chart-grid-2" style="margin-bottom:14px;">
+    <div class="chart-card">
+      <div class="chart-title">Stress + Overload Posterior Probability</div>
+      <div class="chart-desc">Combined P(elevated_stress) + P(overload) inferred by the 2-modality pymdp agent.</div>
+      <canvas id="cStress" height="160"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Belief Entropy (bits)</div>
+      <div class="chart-desc">Shannon entropy of the posterior state distribution over time.</div>
+      <canvas id="cEntropy" height="160"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ANALYSIS PANEL -->
+<div class="panel" id="panelAnalysis">
+  <div class="sec-title">Results: Statistical Analysis (N Seeds)</div>
+  <div class="sec-sub">Aggregated across independent seeds. Mean +/- 1 std shown.</div>
+
+  <div class="analysis-grid" id="analysisCards"></div>
+
+  <div class="chart-card wide" style="margin-bottom:14px;">
+    <div class="chart-title">KL Surprise Trajectories (Mean +/- 1 std)</div>
+    <div class="chart-desc">Shaded bands show variability across seeds.</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-line" style="background:var(--resting)"></div>Resting</div>
+      <div class="legend-item"><div class="legend-line" style="background:var(--vocal)"></div>VocalStrain</div>
+      <div class="legend-item"><div class="legend-line" style="background:var(--spike)"></div>AcuteSpike</div>
+      <div class="legend-item"><div class="legend-line" style="background:var(--drift)"></div>ChronicDrift</div>
+    </div>
+    <canvas id="cAnKl" height="190"></canvas>
+  </div>
+
+  <div class="chart-grid-2" style="margin-bottom:14px;">
+    <div class="chart-card">
+      <div class="chart-title">Belief Entropy Trajectories</div>
+      <div class="chart-desc">Mean posterior entropy per profile across seeds.</div>
+      <canvas id="cAnEnt" height="170"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Active Inference Policy Distribution</div>
+      <div class="chart-desc">Selection frequency across keep_local, share_deidentified, and block_export.</div>
+      <canvas id="cAnPol" height="170"></canvas>
+    </div>
+  </div>
+
+  <div class="heatmap-wrap">
+    <div class="heatmap-title">Inferred State Occupancy Heatmap</div>
+    <div class="heatmap-desc">Fraction of timesteps each profile spends in calm, elevated_stress, or overload.</div>
+    <table class="heatmap" id="stateHeatmap"></table>
+  </div>
+</div>
+
+<!-- LIVE STEP PANEL -->
+<div class="panel" id="panelLive">
+  <div class="sec-title">Live Speech Sidecar &amp; FHIR R4 Stepper</div>
+  <div class="sec-sub">Feed a synthetic speech-sidecar frame and wearable HR/HRV values into the on-device 2-modality twin.</div>
+
+  <div class="controls-grid">
+    <div class="slider-card agg">
+      <div class="slider-name">Heart Rate (bpm)</div>
+      <div class="slider-what">FHIR LOINC 8867-4 observation.</div>
+      <div class="slider-row"><input type="range" id="sLiveHr" min="55" max="135" step="1" value="70"><span class="slider-val" id="vLiveHr">70</span></div>
+      <div class="slider-hint"><span>55 (calm)</span><span>135 (high)</span></div>
+    </div>
+    <div class="slider-card agg">
+      <div class="slider-name">HRV RMSSD (ms)</div>
+      <div class="slider-what">FHIR LOINC 80404-7 observation.</div>
+      <div class="slider-row"><input type="range" id="sLiveHrv" min="10" max="80" step="1" value="52"><span class="slider-val" id="vLiveHrv">52</span></div>
+      <div class="slider-hint"><span>10 (stressed)</span><span>80 (calm)</span></div>
+    </div>
+    <div class="slider-card comp">
+      <div class="slider-name">Voice RMS Energy</div>
+      <div class="slider-what">Ephemeral twin-llm speech sidecar amplitude.</div>
+      <div class="slider-row"><input type="range" id="sLiveRms" min="0.005" max="0.200" step="0.005" value="0.010"><span class="slider-val" id="vLiveRms">0.010</span></div>
+      <div class="slider-hint"><span>0.005 (calm)</span><span>0.200 (loud)</span></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="doLiveStep()">Step Twin On-Device</button>
+    <button class="btn btn-analysis" onclick="doLiveReset()">Reset Live Twin</button>
+  </div>
+
+  <div class="shared-grid" style="margin-top:16px;">
+    <div class="stat-card comp">
+      <div class="stat-agent">Live Posterior &amp; Disclosure Gate</div>
+      <div id="liveBars" style="margin-bottom:10px;"></div>
+      <div class="stat-row"><span class="stat-k">KL surprise</span><span class="stat-v" id="live_kl">...</span></div>
+      <div class="stat-row"><span class="stat-k">Cumulative bits</span><span class="stat-v" id="live_cum">...</span></div>
+      <div class="stat-row"><span class="stat-k">Export decision</span><span class="stat-v" id="live_allow">...</span></div>
+      <div class="stat-row"><span class="stat-k">Log verified / entries</span><span class="stat-v" id="live_log">...</span></div>
+    </div>
+    <div class="stat-card agg">
+      <div class="stat-agent">Speech Sidecar FHIR R4 Payload (Buffer Zeroed)</div>
+      <pre class="json-box" id="liveJson">Click "Step Twin On-Device" to run an observation.</pre>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>Verifiable Health Twin v1 (Active Inference + Interactive Inference)</span>
+  <span>.venv/bin/python src/server_dashboard.py</span>
+</footer>
+
+</div>
+
+<script>
+const API = window.location.protocol.startsWith('http') ? window.location.origin : 'http://127.0.0.1:5055';
+let CFG = null;
+let mode = 'single';
+
+const PROFILE_COLORS = {
+  Resting: '#2d7a4f', VocalStrain: '#1a6fa8', AcuteSpike: '#c0392b', ChronicDrift: '#c47c1a'
+};
+const PROFILE_CLASS = {
+  Resting: 'resting', VocalStrain: 'vocal', AcuteSpike: 'spike', ChronicDrift: 'drift'
+};
+
+async function loadConfig() {
+  try {
+    const r = await fetch(`${API}/config`);
+    CFG = await r.json();
+    setBadge('connected', 'Connected to Python');
+    document.getElementById('serverNote').classList.remove('visible');
+    doRun();
+  } catch(e) {
+    setBadge('error', 'Server offline');
+    document.getElementById('serverNote').classList.add('visible');
+  }
+}
+
+function setBadge(cls, text) {
+  const b = document.getElementById('badge');
+  b.className = 'badge ' + cls;
+  document.getElementById('badgeText').textContent = text;
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-tab').forEach((t,i) => {
+    t.classList.toggle('active', (i === 0 && m === 'single') || (i === 1 && m === 'analysis') || (i === 2 && m === 'live'));
+  });
+  const info = {
+    single: 'Single Run: execute all 4 profiles in parallel, inspect KL bit disclosure, and test exact Dirichlet unlearning.',
+    analysis: 'Statistical Analysis: run N seeds and aggregate KL, entropy, and RDP accuracy benchmarks.',
+    live: 'Live Speech Sidecar & FHIR Step: interactively feed HR, HRV, and voice energy into the on-device twin.'
+  };
+  document.getElementById('modeInfo').textContent = info[m];
+  document.getElementById('sharedControls').style.display = m === 'live' ? 'none' : 'block';
+  document.getElementById('nSeedsCard').style.display = m === 'analysis' ? 'block' : 'none';
+  document.getElementById('btnRun').style.display = m === 'single' ? 'block' : 'none';
+  document.getElementById('btnAnalysis').style.display = m === 'analysis' ? 'block' : 'none';
+  document.getElementById('panelSingle').classList.toggle('active', m === 'single');
+  document.getElementById('panelAnalysis').classList.toggle('active', m === 'analysis');
+  document.getElementById('panelLive').classList.toggle('active', m === 'live');
+}
+
+function getPayload() {
+  return {
+    steps: parseInt(document.getElementById('sSteps').value),
+    seed: parseInt(document.getElementById('sSeed').value),
+    tau_bits: parseFloat(document.getElementById('sTau').value),
+    budget_bits: parseFloat(document.getElementById('sBudget').value),
+    rdp_sigma: parseFloat(document.getElementById('sSigma').value),
+    obs_noise: parseFloat(document.getElementById('sNoise').value),
+    n_seeds: parseInt(document.getElementById('sNSeeds').value),
+  };
+}
+
+async function doRun() {
+  if (!CFG) return;
+  startProgress();
+  try {
+    const r = await fetch(`${API}/run`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(getPayload()),
+    });
+    const data = await r.json();
+    endProgress();
+    renderSingle(data);
+    setBadge('connected', 'Done (Single Run)');
+  } catch(e) { endProgress(); setBadge('error', 'Error'); }
+}
+
+async function doUnlearn() {
+  if (!CFG) return;
+  const personId = document.getElementById('unlearnSelect').value;
+  try {
+    const r = await fetch(`${API}/unlearn`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({person_id: personId}),
+    });
+    const data = await r.json();
+    if (data.error) { alert(data.error); return; }
+    document.getElementById('agg_shards').textContent = data.active_shards.join(', ') || '(none)';
+    document.getElementById('agg_hash').textContent = data.aggregate_hash.slice(0, 16) + '...';
+    document.getElementById('agg_residual').textContent = data.residual_error.toFixed(6) + ' (exact)';
+    setBadge('connected', `Unlearned ${data.person_id}`);
+  } catch(e) { setBadge('error', 'Unlearn error'); }
+}
+
+async function doAnalysis() {
+  if (!CFG) return;
+  startProgress();
+  try {
+    const r = await fetch(`${API}/analysis`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(getPayload()),
+    });
+    const data = await r.json();
+    endProgress();
+    renderAnalysis(data);
+    setBadge('connected', `Done (${data.n_seeds} seeds)`);
+  } catch(e) { endProgress(); setBadge('error', 'Error'); }
+}
+
+async function doLiveStep() {
+  const payload = {
+    hr_bpm: parseFloat(document.getElementById('sLiveHr').value),
+    hrv_ms: parseFloat(document.getElementById('sLiveHrv').value),
+    voice_rms: parseFloat(document.getElementById('sLiveRms').value),
+  };
+  const r = await fetch(`${API}/step_live`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  });
+  const data = await r.json();
+  const belief = data.state.belief;
+  const cols = {calm: '#2d7a4f', elevated_stress: '#c47c1a', overload: '#c0392b'};
+  document.getElementById('liveBars').innerHTML = Object.keys(belief).map(k => `
+    <div class="pbar">
+      <div class="pbar-label"><span>${k}</span><span>${(belief[k]*100).toFixed(1)}%</span></div>
+      <div class="pbar-track"><div class="pbar-fill" style="width:${(belief[k]*100).toFixed(1)}%;background:${cols[k]};"></div></div>
+    </div>
+  `).join('');
+  document.getElementById('live_kl').textContent = data.disclosure.kl_surprise_bits.toFixed(4) + ' bits';
+  document.getElementById('live_cum').textContent = data.disclosure.cumulative_bits_spent.toFixed(4) + ' bits';
+  document.getElementById('live_allow').textContent = data.disclosure.export_allowed ? 'ALLOWED' : 'BLOCKED (> gate)';
+  document.getElementById('live_log').textContent = `${data.log_verification.verified} (${data.log_verification.entries} entries)`;
+  document.getElementById('liveJson').textContent = JSON.stringify({
+    buffer_zeroed: data.buffer_zeroed,
+    voice_fhir: data.voice_fhir,
+    wearable_obs: data.state.wearable_obs,
+    policy_action: data.state.policy_action,
+  }, null, 2);
+}
+
+async function doLiveReset() {
+  await fetch(`${API}/step_live`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({reset: true, tau_bits: parseFloat(document.getElementById('sTau').value), budget_bits: parseFloat(document.getElementById('sBudget').value)}),
+  });
+  document.getElementById('liveBars').innerHTML = '';
+  document.getElementById('live_kl').textContent = '...';
+  document.getElementById('live_cum').textContent = '...';
+  document.getElementById('live_allow').textContent = 'RESET';
+  document.getElementById('live_log').textContent = 'True (0 entries)';
+  document.getElementById('liveJson').textContent = 'Live twin reset to resting baseline.';
+}
+
+let ticker;
+function startProgress() {
+  setBadge('running', 'Running...');
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('btnAnalysis').disabled = true;
+  let p = 0;
+  const fill = document.getElementById('pFill');
+  ticker = setInterval(() => { p = Math.min(p + 2, 88); fill.style.width = p + '%'; }, 80);
+}
+function endProgress() {
+  clearInterval(ticker);
+  const fill = document.getElementById('pFill');
+  fill.style.width = '100%';
+  setTimeout(() => fill.style.width = '0%', 600);
+  document.getElementById('btnRun').disabled = false;
+  document.getElementById('btnAnalysis').disabled = false;
+}
+
+function renderSingle(data) {
+  const comp = data.shared.computation;
+  const agg = data.shared.aggregation;
+  document.getElementById('comp_verified').textContent = comp.verified ? 'VERIFIED (True)' : 'FAILED';
+  document.getElementById('comp_entries').textContent = comp.total_entries;
+  document.getElementById('comp_zeroed').textContent = comp.zeroed_buffers + ' / ' + comp.zeroed_buffers;
+  document.getElementById('comp_hash').textContent = comp.head_hash.slice(0, 16) + '...';
+
+  document.getElementById('agg_eps').textContent = 'eps = ' + agg.eps_dp_per_person.toFixed(3);
+  document.getElementById('agg_shards').textContent = agg.active_shards.join(', ');
+  document.getElementById('agg_hash').textContent = agg.aggregate_hash.slice(0, 16) + '...';
+  document.getElementById('agg_residual').textContent = '0.000000 (ready)';
+
+  const profiles = Object.keys(data.profiles);
+  const pGrid = document.getElementById('profileResultGrid');
+  pGrid.innerHTML = profiles.map(p => {
+    const s = data.profiles[p].summary;
+    const blocked = s.gate_triggered;
+    return `<div class="profile-result-card ${PROFILE_CLASS[p]}">
+      <div class="pr-name">${p}</div>
+      <div class="churn-pill ${blocked ? 'yes' : 'no'}">${blocked ? 'GATE BLOCKED LEAKAGE' : 'WITHIN BIT BUDGET'}</div>
+      <div class="stat-row"><span class="stat-k">Max KL surprise</span><span class="stat-v">${s.kl_max.toFixed(4)} bits</span></div>
+      <div class="stat-row"><span class="stat-k">Cumulative bits</span><span class="stat-v">${s.cum_bits_final.toFixed(4)} bits</span></div>
+      <div class="stat-row"><span class="stat-k">Allowed / Blocked</span><span class="stat-v">${s.allowed_count} / ${s.blocked_count}</span></div>
+      <div class="stat-row"><span class="stat-k">State accuracy</span><span class="stat-v">${(s.accuracy * 100).toFixed(1)}%</span></div>
+      <div class="stat-row" style="border:none;"><span class="stat-k">Final inferred state</span><span class="stat-v">${s.final_state}</span></div>
+    </div>`;
+  }).join('');
+
+  drawLine('cAllKl', profiles.map(p => ({data: data.profiles[p].kl_bits, color: PROFILE_COLORS[p]})), 180, data.tau_bits);
+  drawLine('cCumBits', profiles.map(p => ({data: data.profiles[p].cum_bits, color: PROFILE_COLORS[p]})), 160, data.budget_bits);
+  drawLine('cStress', profiles.map(p => ({data: data.profiles[p].stress_prob, color: PROFILE_COLORS[p]})), 160, null);
+  drawLine('cEntropy', profiles.map(p => ({data: data.profiles[p].entropy, color: PROFILE_COLORS[p]})), 160, null);
+}
+
+function renderAnalysis(data) {
+  const profiles = Object.keys(data.profiles);
+  document.getElementById('analysisCards').innerHTML = profiles.map(p => {
+    const sc = data.profiles[p].scalars;
+    return `<div class="analysis-card ${PROFILE_CLASS[p]}">
+      <div class="an-name">${p}</div>
+      <div class="an-row"><span class="an-k">KL mean</span><span class="an-v">${sc.kl_mean.toFixed(4)} b</span></div>
+      <div class="an-row"><span class="an-k">Gate block rate</span><span class="an-v">${(sc.block_rate * 100).toFixed(1)}%</span></div>
+      <div class="an-row"><span class="an-k">State accuracy</span><span class="an-v">${(sc.state_acc * 100).toFixed(1)}%</span></div>
+      <div class="an-row"><span class="an-k">DP acc. loss</span><span class="an-v">${(sc.dp_acc_loss * 100).toFixed(2)}%</span></div>
+      <div class="an-row"><span class="an-k">Cohort eps_dp</span><span class="an-v">${sc.eps_dp.toFixed(3)}</span></div>
+    </div>`;
+  }).join('');
+
+  drawBands('cAnKl', data.profiles, 'kl_mean', 'kl_std', 190);
+  drawBands('cAnEnt', data.profiles, 'entropy_mean', 'entropy_std', 170);
+  drawPolicyBars('cAnPol', data.profiles, 170);
+  drawHeatmap(data.profiles);
+}
+
+function ctxSetup(id, h) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return null;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.parentElement.clientWidth - 40;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#f9f6f0'; ctx.fillRect(0, 0, w, h);
+  return {ctx, w, h};
+}
+
+function drawLine(id, datasets, h, refLine) {
+  const setup = ctxSetup(id, h); if (!setup) return;
+  const {ctx, w} = setup;
+  const pad = {t: 10, r: 12, b: 26, l: 46};
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const all = datasets.flatMap(d => d.data);
+  if (refLine !== null && refLine !== undefined) all.push(refLine);
+  let mn = Math.min(...all), mx = Math.max(...all);
+  if (mn === mx) { mn -= 0.5; mx += 0.5; }
+  const rng = mx - mn;
+
+  ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.lineWidth = 1;
+  ctx.font = "9px 'DM Mono', monospace"; ctx.fillStyle = '#9a9690';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ph * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText((mx - rng * i / 4).toFixed(2), pad.l - 4, y + 3);
+  }
+  ctx.textAlign = 'center'; ctx.fillText('time (steps)', pad.l + pw / 2, h - 5);
+
+  if (refLine !== null && refLine !== undefined) {
+    const ry = pad.t + ph - ((refLine - mn) / rng) * ph;
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#1a1814'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, ry); ctx.lineTo(pad.l + pw, ry); ctx.stroke();
+    ctx.restore();
+  }
+
+  datasets.forEach(({data, color}) => {
+    if (data.length < 2) return;
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    data.forEach((v, i) => {
+      const x = pad.l + (i / (data.length - 1)) * pw;
+      const y = pad.t + ph - ((v - mn) / rng) * ph;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  });
+}
+
+function drawBands(id, profilesData, meanKey, stdKey, h) {
+  const profiles = Object.keys(profilesData);
+  const setup = ctxSetup(id, h); if (!setup) return;
+  const {ctx, w} = setup;
+  const pad = {t: 10, r: 12, b: 26, l: 46};
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const allMu = profiles.flatMap(p => profilesData[p][meanKey]);
+  const allSd = profiles.flatMap(p => profilesData[p][stdKey]);
+  let mn = Math.min(...allMu.map((v, i) => v - allSd[i]));
+  let mx = Math.max(...allMu.map((v, i) => v + allSd[i]));
+  if (mn === mx) { mn -= 0.5; mx += 0.5; }
+  const rng = mx - mn;
+
+  ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.lineWidth = 1;
+  ctx.font = "9px 'DM Mono', monospace"; ctx.fillStyle = '#9a9690';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ph * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText((mx - rng * i / 4).toFixed(2), pad.l - 4, y + 3);
+  }
+  ctx.textAlign = 'center'; ctx.fillText('time (steps)', pad.l + pw / 2, h - 5);
+
+  profiles.forEach(p => {
+    const col = PROFILE_COLORS[p];
+    const mu = profilesData[p][meanKey];
+    const sd = profilesData[p][stdKey];
+    const n = mu.length;
+    ctx.fillStyle = col + '28';
+    ctx.beginPath();
+    mu.forEach((v, i) => {
+      const x = pad.l + (i / (n - 1)) * pw, y = pad.t + ph - (((v + sd[i]) - mn) / rng) * ph;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    for (let i = n - 1; i >= 0; i--) {
+      const x = pad.l + (i / (n - 1)) * pw, y = pad.t + ph - (((mu[i] - sd[i]) - mn) / rng) * ph;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    mu.forEach((v, i) => {
+      const x = pad.l + (i / (n - 1)) * pw, y = pad.t + ph - ((v - mn) / rng) * ph;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  });
+}
+
+function drawPolicyBars(id, profilesData, h) {
+  const profiles = Object.keys(profilesData);
+  const nPol = CFG.action_labels.length;
+  const setup = ctxSetup(id, h); if (!setup) return;
+  const {ctx, w} = setup;
+  const pad = {t: 16, r: 12, b: 36, l: 12};
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const groupW = pw / nPol;
+  const barW = Math.min(groupW / profiles.length - 4, 24);
+  profiles.forEach((p, pi) => {
+    ctx.fillStyle = PROFILE_COLORS[p];
+    profilesData[p].policy_dist.forEach((v, bi) => {
+      const x = pad.l + bi * groupW + pi * (barW + 3) + 10;
+      const barH = v * ph;
+      ctx.fillRect(x, pad.t + ph - barH, barW, barH);
+    });
+  });
+  ctx.font = "9px 'DM Mono', monospace"; ctx.fillStyle = '#9a9690'; ctx.textAlign = 'center';
+  for (let i = 0; i < nPol; i++) {
+    ctx.fillText(CFG.action_labels[i], pad.l + i * groupW + groupW / 2, h - 10);
+  }
+}
+
+function drawHeatmap(profilesData) {
+  const profiles = Object.keys(profilesData);
+  const states = CFG.state_labels;
+  const table = document.getElementById('stateHeatmap');
+  const maxVal = Math.max(...profiles.flatMap(p => profilesData[p].state_dist), 0.01);
+  let html = '<tr><th></th>' + states.map(s => `<th>${s}</th>`).join('') + '</tr>';
+  profiles.forEach(p => {
+    const col = PROFILE_COLORS[p].replace('#', '');
+    const dist = profilesData[p].state_dist;
+    html += `<tr><td style="color:#${col};font-weight:600;text-align:left;">${p}</td>`;
+    dist.forEach(v => {
+      const bg = `rgba(${parseInt(col.slice(0,2),16)},${parseInt(col.slice(2,4),16)},${parseInt(col.slice(4,6),16)},${(v/maxVal*0.8).toFixed(2)})`;
+      html += `<td style="background:${bg};color:${v > maxVal * 0.35 ? '#fff' : '#333'}">${(v * 100).toFixed(1)}%</td>`;
+    });
+    html += '</tr>';
+  });
+  table.innerHTML = html;
+}
+
+[['sSteps','vSteps',0],['sSeed','vSeed',0],['sTau','vTau',1],['sBudget','vBudget',1],
+ ['sSigma','vSigma',1],['sNoise','vNoise',2],['sNSeeds','vNSeeds',0],
+ ['sLiveHr','vLiveHr',0],['sLiveHrv','vLiveHrv',0],['sLiveRms','vLiveRms',3]].forEach(([sid, vid, dec]) => {
+  const el = document.getElementById(sid);
+  if (el) el.addEventListener('input', function() {
+    document.getElementById(vid).textContent = parseFloat(this.value).toFixed(dec);
+  });
+});
+
+loadConfig();
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+#+TEMPLATE: NSF Proposal - Project description
+#+key: nsf-project-description
+#+group: proposal
+#+latex_class: article
+#+Latex_class_options: [12pt]
+#+LATEX_HEADER: \usepackage[font={small}]{caption}
+#+LATEX_HEADER: \usepackage{setspace}
+#+LATEX_HEADER: \usepackage{pgfgantt}
+#+latex_header_extra: \usepackage{bibentry}
+
+#+TITLE: Verifiable Personal Voice in an Affective Digital Health Twin
+#+AUTHOR: Cumhur Erkut, Elif Vatanoğlu Lutz
+#+DATE: For [[https://opening.science/apply/health-twin-privacy-2026][OSF Verifiable Privacy for Digital Health Twins]] (2026-12-15) \newline v1, 2026-11-29
+#+OPTIONS: toc:nil num:t ^:{}
+
+#+LATEX: \maketitle
+
+# .venv/bin/python src/server_dashboard.py --port 5055 
+# agy --conversation=2911a06e-4c41-45e3-b3c8-85fddc4ad140
+
+* Project Overview
+:PROPERTIES:
+:CALL: https://opening.science/apply/health-twin-privacy-2026/
+:BUDGET_CAP: CHF 20,000
+:DURATION: 6-12 months
+:DUE: 2026-12-15
+:END:
+
+We propose an open-source, *continuously updated Personal Voice & Affective Digital Health Twin* built on Active Inference (=inferactively-pymdp=) cite:heins2022pymdp,parr2022active and Interactive Inference cite:vertegaal2025interactive. Unlike opaque cloud health-analytics pipelines cite:khoshfekr2025digital, our twin runs strictly on-device, continuously infers latent affective and stress states (=calm=, =elevated_stress=, =overload=) from short vocal and biometric windows, and gives *the person the data are about* direct, verifiable control over *Computation*, *Aggregation*, and *Sharing*.
+
+* Research Question
+Static differential privacy methods fail to protect continuously updated personal digital health twins. 
+Can an on-device Active Inference twin (=pymdp=) use its own Bayesian surprise $KL(P_{\text{twin}} \parallel G_{\text{recipient}}) \le \tau$ as a unified, person-held privacy-disclosure meter in bits, while enforcing per-person Renyi Differential Privacy (RDP) odometer bounds and exact sharded unlearning under membership-inference attacks with less than 5% affective state-estimation accuracy loss on open and synthetic voice and wearable streams?
+
+* Alignment with the Call Lines
+Our architecture unifies Computation, Aggregation, and Sharing around person-verifiable mathematical guarantees rather than trusting external servers. Under *Computation* (Focus Line 2), raw vocal and physiological signals are discretized strictly on the person's own device, raw sensory buffers are erased in local memory before latent state inference, and every belief transition is recorded in a tamper-evident cryptographic hash chain inside an operating-system sandbox so the individual can independently verify that raw signals never leave their device.
+
+Under *Aggregation* (Focus Line 3), population-level generative parameters are learned exclusively via additive conjugate Dirichlet sufficient statistics across participant shards. Each participant receives an explicit pre-stated Renyi Differential Privacy (RDP) bound tracked continuously by a per-person privacy odometer and tested against membership and reconstruction attacks, while consent withdrawal excises their shard with zero residual approximation error on the remaining cohort, verifiable against cryptographic shard commitments. Under *Sharing* (Focus Line 4), before any twin state or summary is disclosed, an information-theoretic gate evaluates the Kullback-Leibler divergence $KL(P_{\text{twin}} \parallel G_{\text{recipient}})$ in bits cite:vertegaal2025interactive relative to an explicit Bayesian model of the recipient's prior knowledge, ratcheting that prior forward upon each permitted release and blocking responses that exceed either the single-query surprise threshold or the person's cumulative bit budget.
+
+** COMMENT Focus Line 2: Computation (On-Device Confinement & Hash-Chained Logs)
+Raw microphone audio is processed in 2-second windows via =extract_voice_observation()= and =speech_sidecar_to_fhir()= in [[file:src/twin_protocol.py][src/twin_protocol.py]] to extract discrete vocal observations (=normal_voice=, =vocal_strain=, =high_arousal=). Each raw audio buffer is immediately zeroed in-place and deleted from memory before state inference. Every on-device 2-modality =pymdp= belief update (=infer_states= and =infer_policies=) is recorded in a tamper-evident SHA-256 hash chain (=_append_log=). The user can run =verify_computation_log()= at any time to independently verify that all computations remained on-device and no unlogged access occurred.
+
+** COMMENT Focus Line 3: Aggregation (Per-Person Privacy Odometers & Exact Unlearning)
+When individual twins contribute Dirichlet parameter updates (likelihood counts =pA=) to a shared population model via =CohortAggregator= in [[file:src/twin_protocol.py][src/twin_protocol.py]], each participant receives a stated per-person privacy bound before joining, tracked continuously via a Gaussian Renyi Differential Privacy (RDP) odometer as training runs. Because =pymdp= Dirichlet shards aggregate additively, withdrawal via =withdraw_person()= triggers exact sharded unlearning with zero residual error on remaining shards, verifiable against SHA-256 shard commitments and the hash-chained computation log.
+
+** COMMENT Focus Line 4: Sharing (Person-Held Bit-Currency Disclosure Meter)
+Before any twin state or de-identified summary is exported to a clinician or external application, =check_disclosure_bits()= computes the Kullback-Leibler divergence $KL(P_{\text{twin}} \parallel G_{\text{recipient}})$ in *bits* cite:vertegaal2025interactive against a stateful =recipient_prior= initialized to the user's resting baseline. When an export is permitted, =recipient_prior= ratchets forward via Bayesian updating and increments =cumulative_bits_spent=. If either the single-step surprise or cumulative bit budget exceeds the user-configured threshold, the export is automatically blocked (=export_allowed=False=).
+
+
+* Compatibility with =twin-llm= and =open-twin=
+The [[https://opening.science/apply/health-twin-privacy-2026/][Open Science Foundation]] ecosystem centers on [[https://github.com/Opening-Science/open-twin][open-twin]] and [[https://github.com/Opening-Science/twin-llm][twin-llm]]. =open-twin= provides TypeScript libraries that ingest, validate (UCUM and HL7 FHIR R4), and reconcile heterogeneous health data from wearables, consumer health rings, labs, and 3D body scanners into a unified FHIR R4 contract, and does not include microphone or audio connectors. =twin-llm= runs locally under an Apache-2.0 license to query =open-twin= data and synthetic cohorts with open-weight LLMs under zero raw-record exposure, restricting models to capped query tools and recording every tool call in a hash-linked audit trail; it also includes local microphone and speech sidecar support strictly as a UI command and kiosk interaction channel rather than as a longitudinal health-twin input.
+# (issues [[https://github.com/Opening-Science/twin-llm/issues/616][#616]], [[https://github.com/Opening-Science/twin-llm/issues/814][#814]], and [[https://github.com/Opening-Science/twin-llm/issues/841][#841]])
+
+Our =VerifiableHealthTwinMCP= architecture in [[file:src/twin_protocol.py][src/twin_protocol.py]] bridges both repositories cleanly. First, =ingest_fhir_observation()= consumes normalized =open-twin= FHIR R4 wearable streams (such as heart rate and HRV RMSSD), while =speech_sidecar_to_fhir()= taps ephemeral audio buffers from =twin-llm='s local speech sidecar, zeroes raw audio in-place, and emits a prosody FHIR =Observation= for a 2-modality =pymdp= agent that fuses wearable and vocal states on-device. Second, =check_disclosure_bits()= adds a stateful Interactive Inference information-theoretic gate ($KL(P_{\text{twin}} \parallel G_{\text{recipient}}) \le \tau$) on top of =twin-llm='s capped tool interface, bounding cumulative disclosure in bits relative to the recipient's evolving prior knowledge.
+
+
+* Work Plan (12 Months, CHF 20,000)
+In Months 1 to 3, we will harden =VerifiableHealthTwinMCP= as a full =FastMCP= server wired directly to =open-twin= FHIR R4 bundles and =twin-llm='s local speech sidecar contract. In Months 4 to 6, we will implement OS-level process confinement for on-device inference and calibrate 2-modality =pymdp= likelihoods across wearable and vocal benchmarks. In Months 7 to 9, we will evaluate per-person RDP odometers, membership-inference audits, exact Dirichlet unlearning (Focus Line 3), and stateful KL-surprise disclosure bounds (Focus Line 4) against black-box baselines. In Months 10 to 12, we will finalize the open-source release under [[file:LICENSE][LICENSE]] (Apache-2.0) and publish the CC BY 4.0 report and local verification dashboard. The 12-month implementation schedule is summarized in Fig. \ref{fig:gantt}.
+
+#+BEGIN_EXPORT latex
+\begin{figure}[htbp]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{ganttchart}[
+  hgrid,
+  vgrid,
+  x unit=0.68cm,
+  y unit title=0.55cm,
+  y unit chart=0.6cm,
+  bar/.append style={fill=blue!45},
+  bar height=0.5,
+  milestone/.append style={fill=red!65}
+]{1}{12}
+  \gantttitle{12-Month Implementation Schedule (M1 to M12)}{12} \\
+  \gantttitlelist{1,...,12}{1} \\
+  \ganttbar{WP1: FastMCP \& FHIR/Sidecar}{1}{3} \ganttmilestone{}{3} \\
+  \ganttbar{WP2: OS Confinement \& Calibration}{4}{6} \ganttmilestone{}{6} \\
+  \ganttbar{WP3: RDP, Unlearning \& KL Audits}{7}{9} \ganttmilestone{}{9} \\
+  \ganttbar{WP4: Open Release \& Dashboard}{10}{12} \ganttmilestone{}{12}
+\end{ganttchart}%
+}
+\caption{Implementation Gantt chart across the 12-month project duration.}
+\label{fig:gantt}
+\end{figure}
+#+END_EXPORT
+
+
+* Proof of Concept (PoC) 
+
+# The prototype in [[file:src/twin_protocol.py][src/twin_protocol.py]] implements =VerifiableHealthTwinMCP= and =CohortAggregator= wrapping =pymdp= (=1.0.5=, JAX-backed) with =speech_sidecar_to_fhir()=, =ingest_fhir_observation()=, 2-modality =update_twin_state()=, stateful =check_disclosure_bits()=, =verify_computation_log()=, Gaussian RDP accounting, and exact Dirichlet sharded unlearning. Package dependencies and licensing are declared in [[file:pyproject.toml][pyproject.toml]] and [[file:LICENSE][LICENSE]] (Apache-2.0 for code, CC BY 4.0 for documentation). The headless proof of concept in [[file:src/test_twin_llm_poc.py][src/test_twin_llm_poc.py]] tests =open-twin= FHIR R4 wearable observations fused with zeroed =twin-llm= speech-sidecar frames, verifying calm export approval, acute-spike export blocking, SHA-256 log integrity, Gaussian RDP accounting, and exact Dirichlet unlearning. In addition, [[file:src/demo_mic_20s.py][src/demo_mic_20s.py]] provides a live 20-second microphone demo (10 x 2s windows) routed through =speech_sidecar_to_fhir()=, and [[file:src/server_dashboard.py][src/server_dashboard.py]] together with [[file:src/dashboard.html][src/dashboard.html]] provide a local Flask and Canvas verification dashboard for multi-profile runs, N-seed statistical analysis, live speech-sidecar stepping, and interactive shard unlearning.
+
+We will implement our PoC as a wrapper to =pymdp= (with JAX-backed) with a specific speech sidecar to FHIR ingesting observations, Gaussian RDP accounting, and exact Dirichlet sharded unlearning. Package dependencies and licensing are declared in [[file:pyproject.toml][pyproject.toml]] and [[file:LICENSE][LICENSE]] (Apache-2.0 for code, CC BY 4.0 for documentation). The headless proof of concept will test =open-twin= FHIR R4 wearable observations fused with zeroed =twin-llm= speech-sidecar frames, verifying calm export approval, acute-spike export blocking, and SHA-256 log integrity. In addition we will provide a live 20-second microphone demo (10 x 2s windows) routed through the =speech sidecar to FHIR()=. Finally a [[file:src/server_dashboard.py][server_dashboard]] will provide a local Flask and Canvas verification dashboard for multi-profile runs, /N/-seed statistical analysis, live speech-sidecar stepping, and interactive shard unlearning, as illustrated on Figure [[fig:sim01]].
+
+The interactive dashboard, currently running locally at [[http://127.0.0.1:5055/][http://127.0.0.1:5055]], operationalizes all three verifiable privacy guarantees across three inspection modes. In *Single Run* (see Fig. [[fig:res01]]), four physiological archetypes (=Resting=, =VocalStrain=, =AcuteSpike=, and =ChronicDrift=) execute in parallel under $\tau = 0.5\text{ bits}$ and $B_{\max} = 3.0\text{ bits}$: =Resting= yields low prior-relative surprise ($0.257\text{ bits}$) and permits sharing while ratcheting the recipient prior, =AcuteSpike= (mid-run tachycardia above $108\text{ bpm}$ paired with high vocal arousal) spikes disclosure above $\tau$ (up to $8.745\text{ bits}$) and triggers automatic gate blocking, =ChronicDrift= demonstrates cumulative bit-budget capping across gradual stress drift, and clicking *Withdraw Shard & Verify Unlearning* removes =AcuteSpike= from the Dirichlet cohort with =0.000000= residual error.
+
+In *Statistical Analysis* across $N$ Monte Carlo seeds (for example, $10\text{ seeds} \times 60\text{ steps}$, see Fig. [[fig:res0N]]), shaded mean and standard-deviation bands and state-occupancy heatmaps confirm =99.2%= state-estimation accuracy on =Resting= with =0.40%= accuracy loss under Gaussian RDP noise ($\sigma = 2.0$, $\varepsilon_{\text{DP}} \approx 2.53$), demonstrating the less than 5% accuracy-loss benchmark. 
+
+In the *Live Speech Sidecar & FHIR Stepper* (the rightmost pane on Fig. [[fig:res01]]), users adjust heart rate, HRV RMSSD, and voice RMS energy step by step to inspect the emitted FHIR R4 =Observation= payload (=raw_audio_zeroed_on_device=true=), posterior belief bars, KL bit cost, and live SHA-256 log verification.
+
+
+#+NAME: fig:sim01
+#+CAPTION: Setup view of the personal health twin verification dashboard. Four everyday health scenarios (Resting Baseline, Vocal Strain, Acute Spike, and Chronic Drift) are tested side by side so a user can see how their digital twin behaves during calm periods, temporary voice strain, sudden stress spikes, and gradual long-term stress. Using the bottom sliders, the person whose data are being tracked sets their own privacy rules before running the simulation, including the maximum amount of new information a single shared answer may reveal (0.5 bits), the total sharing allowance across a session (3.0 bits), and the strength of protective noise added to shared group statistics.
+#+ATTR_LATEX: :width 0.99\textwidth :placement [htbp]
+[[file:figs/sim01.png]]
+
+#+NAME: fig:res01
+#+CAPTION: Single Run Results. The top two panels let the user verify that every raw voice clip was erased on the device and provide a one-click button to withdraw their data from shared group statistics with zero leftover trace. In the middle chart and summary cards, routine calm states (Resting and VocalStrain, green badges) reveal very little new information and remain approved for sharing, whereas sudden or mounting stress events (AcuteSpike and ChronicDrift, red badges) cross the user's dashed safety limit and are automatically blocked from leaving the device. The bottom charts confirm that total shared information stays well below the session cap while the twin still tracks stress levels accurately on the user's own device.
+#+ATTR_LATEX: :width 0.90\textwidth :placement [htbp]
+[[file:figs/res01.png]]
+
+#+NAME: fig:res0N
+#+CAPTION: Results view illustrating statistical analysis across $N$ Monte Carlo seeds, with the Inferred State heatmaps at the bottom.
+#+ATTR_LATEX: :width 0.99\textwidth :placement [hbtp]
+file:figs/res0N.png 
+
+
+bibliographystyle:unsrtnat 
+bibliography:./osf26.bib,cerkut.bib
+
+* COMMENT References
+Primary reference: cite:heins2022pymdp. Side references: cite:parr2022active, cite:vertegaal2025interactive, cite:khoshfekr2025digital.
+
+You will submit as an independent two-PI research team (Cumhur Erkut as Lead PI on Active and Interactive Inference, pymdp/MCP architecture, and privacy mathematics; Elif Vatanoğlu Lutz as Co-PI on bioethics, dynamic consent, and person-held verification usability), allowing rapid direct contracting between the January 15, 2027 award decision and the February 1, 2027 start date while keeping 100% of the grant for direct work. On the portal form, you will select 04 Sharing as the primary focus line and 03 Aggregation as the secondary focus line, positioning on-device 02 Computation confinement and zeroed audio buffers as supporting infrastructure so reviewers evaluate your novel Bayesian prior-ratcheting KL bit-currency gate and exact Dirichlet sharded unlearning rather than hardware TEE attestation.
+
+** Duration, Budget, and Data Governance
+
+The project will run for 12 months (February 1, 2027 to January 31, 2028) for the full CHF 20,000 cap, allocated as CHF 17,000 for Personnel (Lead PI, Co-PI, and a part-time student RA building TypeScript connectors for open-twin and twin-llm), CHF 2,000 for Compute and Attack Benchmarking (multi-seed LiRA membership-inference and RDP experiments), and CHF 1,000 for Open-Access Publication and OSF Artifact Archiving (Apache-2.0 code and CC BY 4.0 reports). For Data and Ethics, you will declare zero patient or human-subjects data collection: all benchmarks will run on synthetic open-twin/Synthea HL7 FHIR R4 cohorts paired with open-licensed speech corpora (such as RAVDESS or Common Voice), while the 20-second microphone script is strictly an optional local self-test utility that stores no recordings.
+
+** Repository Staging, Installment Gates, and Theoria Check
+
+Before the December 15, 2026 deadline, you will publish a clean public repository at github.com/cerkut/verifiable-health-twin on main containing only the specification, LICENSE, pyproject.toml, and the PoC screenshots in figs/ (excluding the private .docx symlinks and .venv, while keeping src/ on a local private branch until February 1, 2027). Before pushing main, we should also clean up three small items in README.org: 
+
+- [ ] scrub the remaining src/ file links on lines 53 and 91, 
+- [ ] replace the local http://127.0.0.1:5055 link on line 93, and 
+- [X] fix the illustratingg typo on line 111. 
+
+Finally, we will prepare four deterministic, hardware-free uv CLI test gates (M3, M6, M9, and M12) that OSF can re-run automatically before releasing each installment, alongside a step-by-step premise-to-conclusion breakdown of your Research Question ready to paste into the Theoria verifier.
+
+* build					:noexport:
+
+  elisp:ox-manuscript-export-and-build-and-open
+  elisp:ox-manuscript-cleanup
