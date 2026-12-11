@@ -15,5 +15,6 @@ build/
 # Private / local build files
 *.docx
 *.synctex.gz
+README.org
 README.tex
 README.pdf
