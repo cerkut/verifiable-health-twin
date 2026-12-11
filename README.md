@@ -77,4 +77,12 @@ Records ten 2-second windows locally, zeroes each raw audio buffer in-place befo
 
 ## License
 
-Code is licensed under the **Apache License 2.0** ([`LICENSE`](LICENSE)). Documentation and reports are licensed under **CC BY 4.0**.
+This code is based on a prototype from 
+
+Luca M. Possati
+Design for Entropy. Active Inference and Technology
+Cambridge, MA: MIT Press, 2026,
+
+especially built on https://github.com/DesignAInf/DAU-software-tool/tree/main/prototypes/dau_v3_dashboard
+
+The updated code is licensed under the **Apache License 2.0** ([`LICENSE`](LICENSE)). Documentation and reports are licensed under **CC BY 4.0**.
