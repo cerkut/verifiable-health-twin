@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+*.egg-info/
+dist/
+build/
+
+# OS & editor artifacts
+.DS_Store
+*~
+.#*
+
+# Private / local build files
+*.docx
+*.synctex.gz
+README.tex
+README.pdf
